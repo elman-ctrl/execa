@@ -78,3 +78,19 @@ test('No warning with maxListeners default and ["pipe", "inherit"], multiple inp
 test('No warning with maxListeners 100 and ["pipe", "inherit"], multiple inputs', () => testMaxListeners(true, 100));
 test('No warning with maxListeners Infinity and ["pipe", "inherit"], multiple inputs', () => testMaxListeners(true, Infinity));
 test('No warning with maxListeners 0 and ["pipe", "inherit"], multiple inputs', () => testMaxListeners(true, 0));
+
+test('Preserves a standard stream listener limit changed while a subprocess is running', async () => {
+	const originalMaxListeners = process.stdout.getMaxListeners();
+	process.stdout.setMaxListeners(10);
+
+	try {
+		const subprocess = execa('empty.js', {stdout: ['pipe', 'inherit']});
+		assert.ok(process.stdout.getMaxListeners() > 10);
+		process.stdout.setMaxListeners(0);
+		await subprocess;
+		await setImmediate();
+		assert.equal(process.stdout.getMaxListeners(), 0);
+	} finally {
+		process.stdout.setMaxListeners(originalMaxListeners);
+	}
+});
